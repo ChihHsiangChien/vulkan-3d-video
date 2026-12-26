@@ -1,0 +1,48 @@
+#version 450
+
+layout(local_size_x = 256) in;
+
+struct Particle {
+    vec4 posLife; // xyz = pos, w = colorSeed
+    vec4 velSize; // xyz = vel, w = size
+};
+
+layout(std430, set = 0, binding = 0) buffer ParticleBuffer {
+    Particle particles[];
+};
+
+layout(push_constant) uniform Push {
+    mat4 viewProj;
+    vec4 timeDtCount; // x = time, y = dt, z = count
+} pc;
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= uint(pc.timeDtCount.z)) return;
+
+    Particle p = particles[idx];
+    vec3 pos = p.posLife.xyz;
+    vec3 vel = p.velSize.xyz;
+    float dt = pc.timeDtCount.y;
+    float t = pc.timeDtCount.x;
+
+    // 3D Spiral Galaxy + Dual Attractor Vortex Force
+    float r = length(pos.xz) + 0.001;
+    vec3 tangent = vec3(-pos.z / r, 0.0, pos.x / r);
+
+    // Central gravity keeping disk cohesive
+    vec3 toCenter = -pos;
+    float dist3 = dot(pos, pos) + 0.45;
+    vec3 accel = toCenter * (1.85 / dist3);
+
+    // Tangential swirl + vertical wave curl
+    accel += tangent * (2.6 / (0.6 + r));
+    accel.y += sin(pos.x * 0.9 + t * 1.5) * cos(pos.z * 0.9 - t * 1.2) * 0.45 - pos.y * 0.85;
+
+    vel = vel * 0.992 + accel * dt;
+    pos += vel * dt;
+
+    p.posLife.xyz = pos;
+    p.velSize.xyz = vel;
+    particles[idx] = p;
+}

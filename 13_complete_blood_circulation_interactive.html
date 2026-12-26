@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 互動教材：人體完整雙循環（體循環＋肺循環）</title>
+  <style>
+    :root {
+      --bg-panel: rgba(14, 8, 16, 0.80);
+      --border: rgba(235, 110, 120, 0.28);
+      --accent: #ff5e57;
+      --accent-oxy: #ff4757;
+      --accent-deo: #9b59b6;
+      --accent-o2: #48dbfb;
+      --text: #f5eef2;
+      --muted: #b8a3b0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #090206; color: var(--text);
+      font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+      user-select: none;
+    }
+    #glCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+      cursor: grab;
+    }
+    #glCanvas:active { cursor: grabbing; }
+
+    .header {
+      position: fixed; top: 14px; left: 14px; z-index: 10;
+      background: var(--bg-panel); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px 15px; max-width: 430px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+    }
+    .header h1 {
+      font-size: 15.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+    }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255, 71, 87, 0.2); color: #ff8a93;
+      border: 1px solid rgba(255, 71, 87, 0.45);
+    }
+    .header p { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+
+    /* Station Bar (Top Center/Bottom-ish or Left below header) */
+    .stations {
+      position: fixed; top: 104px; left: 14px; z-index: 10;
+      width: 240px; max-height: calc(100vh - 300px); overflow-y: auto;
+      background: var(--bg-panel); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; display: flex; flex-direction: column; gap: 4px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+    }
+    .section-title {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: #ff9aa2; margin-bottom: 4px;
+    }
+    .station-btn {
+      text-align: left; padding: 6px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600;
+      background: rgba(42, 16, 28, 0.55); color: var(--text);
+      border: 1px solid rgba(235, 110, 120, 0.18); cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      transition: all 0.15s ease;
+    }
+    .station-btn:hover { background: rgba(78, 26, 46, 0.75); border-color: rgba(255, 120, 130, 0.55); }
+    .station-btn.active {
+      background: rgba(255, 71, 87, 0.24); border-color: #ff6b81; color: #ffd4d8;
+    }
+    .dot-oxy { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    /* Right Controls */
+    .controls {
+      position: fixed; top: 14px; right: 14px; z-index: 10;
+      width: 300px; max-height: calc(100vh - 28px); overflow-y: auto;
+      background: var(--bg-panel); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px; display: flex; flex-direction: column; gap: 11px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+    }
+    .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    button.ctrl-btn {
+      background: rgba(42, 18, 30, 0.65); color: var(--text);
+      border: 1px solid rgba(235, 110, 120, 0.25); border-radius: 8px;
+      padding: 7px 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button.ctrl-btn:hover { background: rgba(78, 28, 48, 0.8); border-color: #ff8a93; }
+    button.ctrl-btn.active {
+      background: rgba(255, 71, 87, 0.25); color: #ffd6da; border-color: #ff5e57;
+    }
+    .slider-row { display: flex; flex-direction: column; gap: 3px; }
+    .slider-label { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+    .slider-label span:last-child { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: #ff5e57; cursor: pointer; }
+
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: var(--text); padding: 2px 0;
+    }
+    .toggle-row input { width: 16px; height: 16px; accent-color: #48dbfb; cursor: pointer; }
+
+    .monitor-box {
+      background: rgba(10, 4, 10, 0.8);
+      border: 1px solid rgba(235, 110, 120, 0.22); border-radius: 8px; padding: 8px;
+    }
+    #spo2Canvas { width: 100%; height: 84px; display: block; }
+    .vitals-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 6px; font-size: 12px;
+    }
+    .spo2-val { font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+    /* Info Card (Bottom Left) */
+    .info-card {
+      position: fixed; bottom: 14px; left: 14px; z-index: 10;
+      width: 410px; max-width: calc(100vw - 340px);
+      background: var(--bg-panel); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px 15px; box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+    }
+    .info-card h2 {
+      font-size: 14.5px; color: #ffd4d8; margin-bottom: 5px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .info-card .eng { font-size: 11px; color: #48dbfb; font-weight: 600; }
+    .info-card p { font-size: 12px; line-height: 1.5; color: #eadde4; }
+    .info-card .mech {
+      margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(235,110,120,0.2);
+      font-size: 11.5px; color: var(--muted);
+    }
+
+    @media (max-width: 860px) {
+      .stations { display: none; }
+      .info-card { max-width: calc(100vw - 28px); }
+      .controls { width: 245px; top: auto; bottom: 14px; max-height: 50vh; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+
+  <div class="header">
+    <h1>人體完整雙循環（體循環＋肺循環）<span class="badge">WebGL2 3D 互動教材</span></h1>
+    <p>跟隨紅血球從左心室出發，經體微血管放氧給組織細胞、回右心室再進入肺微血管與肺泡吸氧，完成無縫雙循環。</p>
+  </div>
+
+  <div class="stations" id="stationList">
+    <div class="section-title">雙循環解剖站點（點擊跳轉）</div>
+  </div>
+
+  <div class="controls">
+    <div>
+      <div class="section-title">觀察視角</div>
+      <div class="btn-group">
+        <button id="camFollow" class="ctrl-btn active">跟隨血流</button>
+        <button id="camOrbit" class="ctrl-btn">自由旋轉</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">生理參數與播放</div>
+      <div class="btn-group" style="margin-bottom:8px;">
+        <button id="btnPlayPause" class="ctrl-btn">⏸ 暫停</button>
+        <button id="btnReset" class="ctrl-btn">↺ 重設</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>循環進度</span><span id="lblProgress">0%</span></div>
+        <input id="sldProgress" type="range" min="0" max="1" step="0.001" value="0" />
+      </div>
+      <div class="slider-row" style="margin-top:6px;">
+        <div class="slider-label"><span>心率 (BPM)</span><span id="lblBpm">72 BPM</span></div>
+        <input id="sldBpm" type="range" min="40" max="140" step="2" value="72" />
+      </div>
+      <div class="slider-row" style="margin-top:6px;">
+        <div class="slider-label"><span>血流速度</span><span id="lblSpeed">1.0×</span></div>
+        <input id="sldSpeed" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">圖層顯示</div>
+      <label class="toggle-row">
+        <span>顯示 O₂ / CO₂ 氣體微粒</span>
+        <input id="chkParticles" type="checkbox" checked />
+      </label>
+      <label class="toggle-row">
+        <span>顯示紅血球與白血球</span>
+        <input id="chkCells" type="checkbox" checked />
+      </label>
+      <label class="toggle-row">
+        <span>微血管外側組織／肺泡</span>
+        <input id="chkExtra" type="checkbox" checked />
+      </label>
+    </div>
+
+    <div>
+      <div class="section-title">即時血氧與心動週期</div>
+      <div class="monitor-box">
+        <canvas id="spo2Canvas" width="260" height="84"></canvas>
+        <div class="vitals-row">
+          <span id="cardiacPhase" style="color:var(--muted);">心室收縮期 Systole</span>
+          <span id="spo2Val" class="spo2-val" style="color:#ff5e57;">SpO₂ 98%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-card">
+    <h2><span id="infoTitle">左心室 (Left Ventricle)</span><span class="eng" id="infoEng">Systemic Pump</span></h2>
+    <p id="infoDesc">左心室擁有最厚實的心肌壁與網狀心室肉柱，負責將來自肺靜脈的鮮紅充氧血強力泵出主動脈瓣，推動全身體循環。</p>
+    <div class="mech" id="infoMech">💡 互動提示：左側可一鍵跳轉至各大瓣膜與微血管床；拖曳畫面即可切換「自由旋轉」視角。</div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('glCanvas');
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    if (!gl) {
+      alert('您的瀏覽器不支援 WebGL2，請使用新版 Chrome / Edge / Firefox。');
+      return;
+    }
+
+    const PI = Math.PI;
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / Math.max(e1 - e0, 1e-6), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const mul = (a, s) => [a[0]*s, a[1]*s, a[2]*s];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const len = (a) => Math.hypot(a[0], a[1], a[2]);
+    const normalize = (a) => { const l = len(a); return l > 1e-6 ? [a[0]/l, a[1]/l, a[2]/l] : [0,1,0]; };
+
+    function perspectiveGL(fovRad, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovRad * 0.5), nf = 1.0 / (near - far);
+      return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+    }
+    function lookAtGL(eye, center, up) {
+      const z = normalize(sub(eye, center)), x = normalize(cross(up, z)), y = cross(z, x);
+      return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,eye),-dot(y,eye),-dot(z,eye),1]);
+    }
+    function mulMat4(a, b) {
+      const out = new Float32Array(16);
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+        out[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+      return out;
+    }
+    function makeBasisMat4(pos, X, Y, Z, scale) {
+      return new Float32Array([
+        X[0]*scale, X[1]*scale, X[2]*scale, 0,
+        Y[0]*scale, Y[1]*scale, Y[2]*scale, 0,
+        Z[0]*scale, Z[1]*scale, Z[2]*scale, 0,
+        pos[0], pos[1], pos[2], 1
+      ]);
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    // ---------- Double-Circulation Closed 3D Spline & Physiological Zones ----------
+    const ctrlPts = [
+      [  0.0,  0.0,   0.0],  // 0.000 Left Ventricle
+      [  0.0,  2.2,   4.8],  // 0.071 Aortic Valve -> Ascending Aorta
+      [  4.5,  3.8,  10.5],  // 0.143 Systemic Arteries
+      [ 11.5,  2.2,  14.2],  // 0.214 Systemic Arterioles
+      [ 17.5,  0.0,  12.0],  // 0.286 Systemic Capillary Bed (O2 out)
+      [ 19.2, -2.2,   5.5],  // 0.357 Systemic Venules
+      [ 15.0, -3.5,  -1.8],  // 0.429 Systemic Veins -> Vena Cava
+      [  8.2, -2.0,  -4.2],  // 0.500 Right Atrium -> Tricuspid Valve
+      [  5.2, -0.5,  -9.0],  // 0.571 Right Ventricle -> Pulmonary Valve
+      [  0.0,  1.8, -14.2],  // 0.643 Pulmonary Arteries
+      [ -8.2,  2.5, -14.5],  // 0.714 Pulmonary Arterioles
+      [-15.2,  0.6, -10.5],  // 0.786 Pulmonary Capillary Bed (Alveoli, O2 in)
+      [-15.0, -2.2,  -3.5],  // 0.857 Pulmonary Venules -> Veins
+      [ -7.2, -1.6,   0.4]   // 0.929 Left Atrium -> Mitral Valve -> back to LV
+    ];
+    const N_CTRL = ctrlPts.length;
+
+    function evalLoopPos(fIn) {
+      const f = ((fIn % 1.0) + 1.0) % 1.0;
+      const s = f * N_CTRL;
+      const i1 = Math.floor(s) % N_CTRL;
+      const t = s - Math.floor(s);
+      const i0 = (i1 + N_CTRL - 1) % N_CTRL;
+      const i2 = (i1 + 1) % N_CTRL;
+      const i3 = (i1 + 2) % N_CTRL;
+      const p0 = ctrlPts[i0], p1 = ctrlPts[i1], p2 = ctrlPts[i2], p3 = ctrlPts[i3];
+      const t2 = t * t, t3 = t2 * t;
+      return [
+        0.5 * (p1[0]*2 + (p2[0]-p0[0])*t + (p0[0]*2 - p1[0]*5 + p2[0]*4 - p3[0])*t2 + (-p0[0] + p1[0]*3 - p2[0]*3 + p3[0])*t3),
+        0.5 * (p1[1]*2 + (p2[1]-p0[1])*t + (p0[1]*2 - p1[1]*5 + p2[1]*4 - p3[1])*t2 + (-p0[1] + p1[1]*3 - p2[1]*3 + p3[1])*t3),
+        0.5 * (p1[2]*2 + (p2[2]-p0[2])*t + (p0[2]*2 - p1[2]*5 + p2[2]*4 - p3[2])*t2 + (-p0[2] + p1[2]*3 - p2[2]*3 + p3[2])*t3)
+      ];
+    }
+
+    function evalLoopFrame(f) {
+      const p = evalLoopPos(f);
+      const pNext = evalLoopPos(f + 0.002);
+      const T = normalize(sub(pNext, p));
+      const up = Math.abs(T[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+      const N = normalize(cross(up, T));
+      const B = normalize(cross(T, N));
+      return { pos: p, T, N, B };
+    }
+
+    function evalRadius(fIn) {
+      const f = ((fIn % 1.0) + 1.0) % 1.0;
+      // Wide chambers: LV (0.0), RA (0.49), RV (0.56), LA (0.94)
+      const lv = Math.exp(-Math.pow(Math.min(f, 1 - f) / 0.042, 2)) * 0.72;
+      const ra = Math.exp(-Math.pow((f - 0.49) / 0.036, 2)) * 0.56;
+      const rv = Math.exp(-Math.pow((f - 0.56) / 0.038, 2)) * 0.62;
+      const la = Math.exp(-Math.pow((f - 0.94) / 0.034, 2)) * 0.54;
+      // Narrow capillaries: Systemic (0.285), Pulmonary (0.785)
+      const scap = Math.exp(-Math.pow((f - 0.285) / 0.055, 2)) * 0.28;
+      const pcap = Math.exp(-Math.pow((f - 0.785) / 0.055, 2)) * 0.28;
+      return Math.max(0.42, 0.76 + lv + ra + rv + la - scap - pcap);
+    }
+
+    function evalOxy(fIn) {
+      const f = ((fIn % 1.0) + 1.0) % 1.0;
+      if (f < 0.24) return 1.0;
+      if (f < 0.33) return 1.0 - smoothstep(0.24, 0.33, f);
+      if (f < 0.74) return 0.0;
+      if (f < 0.83) return smoothstep(0.74, 0.83, f);
+      return 1.0;
+    }
+
+    function evalZone(fIn) {
+      const f = ((fIn % 1.0) + 1.0) % 1.0;
+      if (f < 0.05 || f > 0.965) return 0.5; // LV
+      if (f < 0.24) return 1.5; // Systemic Artery
+      if (f < 0.33) return 2.5; // Systemic Capillary
+      if (f < 0.47) return 3.5; // Systemic Vein
+      if (f < 0.53) return 4.5; // RA
+      if (f < 0.59) return 5.5; // RV
+      if (f < 0.74) return 1.5; // Pulmonary Artery
+      if (f < 0.83) return 2.5; // Pulmonary Capillary
+      if (f < 0.92) return 3.5; // Pulmonary Vein
+      return 4.5;               // LA
+    }
+
+    // ---------- Shaders (WebGL2 GLSL ES 3.00) ----------
+    const vesselVert = `#version 300 es
+      layout(location = 0) in vec3 inPos;
+      layout(location = 1) in vec4 inCenterMask;
+      layout(location = 2) in vec3 inNormal;
+      layout(location = 3) in vec4 inMeta;
+
+      uniform mat4 uViewProj;
+      uniform vec4 uCamPosTime;
+      uniform vec4 uEnvParams;
+      uniform vec4 uPulseParams;
+
+      out vec3 fragWorldPos;
+      out vec3 fragNormal;
+      out vec4 fragMeta;
+
+      void main() {
+        vec3 center = inCenterMask.xyz;
+        float mask = inCenterMask.w;
+        float zone = inMeta.z;
+        vec3 rad = inPos - center;
+
+        float scale = 1.0;
+        if (zone < 1.0) {
+          scale = 1.0 - 0.28 * uEnvParams.y * mask;
+        } else if (zone < 2.0) {
+          float wavePhase = uPulseParams.x - inMeta.y * 0.04;
+          float surge = pow(max(0.0, sin(wavePhase * 6.2831853)), 4.0);
+          scale = 1.0 + 0.075 * surge * mask;
+        } else if (zone >= 4.0 && zone < 5.0) {
+          scale = 1.0 - 0.14 * uPulseParams.y * mask;
+        } else if (zone >= 5.0) {
+          scale = 1.0 + 0.08 * uPulseParams.y * mask;
+        }
+
+        vec3 worldPos = center + rad * scale;
+        fragWorldPos = worldPos;
+        fragNormal = normalize(inNormal);
+        fragMeta = inMeta;
+        gl_Position = uViewProj * vec4(worldPos, 1.0);
+      }
+    `;
+
+    const vesselFrag = `#version 300 es
+      precision highp float;
+      in vec3 fragWorldPos;
+      in vec3 fragNormal;
+      in vec4 fragMeta;
+
+      uniform vec4 uCamPosTime;
+      uniform vec4 uEnvParams;
+
+      out vec4 outColor;
+
+      vec3 acesToneMap(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      vec2 hexEndothelialPattern(vec2 p) {
+        const vec2 s = vec2(1.0, 1.7320508);
+        vec4 hC = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
+        vec4 h = vec4(p - hC.xy * s, p - (hC.zw + 0.5) * s);
+        bool first = dot(h.xy, h.xy) < dot(h.zw, h.zw);
+        vec2 local = first ? h.xy : h.zw;
+        vec2 id = first ? hC.xy : (hC.zw + 0.5);
+        vec2 d = abs(local);
+        float edgeDist = 0.5 - max(d.x, dot(d, s * 0.5));
+        float cellMask = clamp(edgeDist * 6.0, 0.0, 1.0);
+        float jitter = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+        vec2 nucOff = local - vec2((jitter - 0.5) * 0.18, (fract(jitter * 7.3) - 0.5) * 0.22);
+        float nucMask = 1.0 - smoothstep(0.14, 0.30, length(vec2(nucOff.x * 2.1, nucOff.y * 1.25)));
+        return vec2(cellMask, nucMask);
+      }
+
+      void main() {
+        float uAng = fragMeta.x * 6.2831853;
+        float sCoord = fragMeta.y;
+        float zone = fragMeta.z;
+        float oxy = clamp(fragMeta.w, 0.0, 1.0);
+
+        float wLV  = 1.0 - smoothstep(0.85, 1.02, zone);
+        float wArt = smoothstep(0.85, 1.02, zone) * (1.0 - smoothstep(1.90, 2.08, zone));
+        float wCap = smoothstep(1.90, 2.08, zone) * (1.0 - smoothstep(2.92, 3.10, zone));
+        float wVein= smoothstep(2.92, 3.10, zone) * (1.0 - smoothstep(3.92, 4.08, zone));
+        float wRA  = smoothstep(3.92, 4.08, zone) * (1.0 - smoothstep(4.92, 5.06, zone));
+        float wRV  = smoothstep(4.92, 5.06, zone);
+
+        float trabeculae = sin(uAng * 7.0 + sin(sCoord * 0.45) * 1.6) * cos(sCoord * 0.65 + cos(uAng * 5.0) * 1.3)
+                         + 0.45 * sin(uAng * 13.0 - sCoord * 1.1);
+        float artRidge   = sin(uAng * 10.0 + sin(sCoord * 0.55) * 1.1) * cos(sCoord * 1.25 + cos(uAng * 4.0) * 0.8);
+        float pectinate  = sin(sCoord * 2.10 + 0.35 * sin(uAng * 4.0)) + 0.30 * cos(uAng * 9.0);
+        float veinFold   = sin(uAng * 6.0 + sin(sCoord * 0.25)) * cos(sCoord * 0.48);
+        vec2 capInfo     = hexEndothelialPattern(vec2(fragMeta.x * 7.0, sCoord * 2.1));
+
+        float bump = (wLV + wRV) * 0.22 * trabeculae + wArt * 0.11 * artRidge
+                   + wRA * 0.18 * pectinate + wVein * 0.08 * veinFold
+                   + wCap * (0.08 * (capInfo.x - 0.5) + 0.10 * capInfo.y);
+
+        vec3 N = normalize(fragNormal + vec3(bump * cos(uAng * 3.0 + 0.4), bump * sin(sCoord * 1.2), bump * sin(uAng * 5.0 - 0.3)));
+        if (!gl_FrontFacing) N = -N;
+
+        vec3 toCam = uCamPosTime.xyz - fragWorldPos;
+        float dist = length(toCam);
+        vec3 V = toCam / max(dist, 0.0001);
+
+        float headAtten = 1.0 / (1.0 + 0.024 * dist + 0.0052 * dist * dist);
+        vec3 L1 = normalize(V + vec3(0.15, 0.22, 0.08));
+        float diff = max(dot(N, L1), 0.0);
+        float nv = max(dot(N, V), 0.0);
+        vec3 H = normalize(L1 + V);
+        float spec = pow(max(dot(N, H), 0.0), mix(34.0, 62.0, wCap + wLV + wRV));
+        float fresnel = pow(1.0 - nv, 2.8);
+
+        vec3 artDark = vec3(0.15, 0.006, 0.010), artLight = vec3(0.50, 0.030, 0.040), artSSS = vec3(0.86, 0.11, 0.080);
+        vec3 venDark = vec3(0.048, 0.004, 0.020), venLight = vec3(0.21, 0.016, 0.064), venSSS = vec3(0.40, 0.048, 0.18);
+
+        float rawPattern = (wLV + wRV) * trabeculae + wArt * artRidge + wRA * pectinate + wVein * veinFold;
+        float ridgeFactor = clamp(0.5 + 0.42 * rawPattern, 0.0, 1.0);
+        vec3 baseCol = mix(mix(venDark, venLight, ridgeFactor), mix(artDark, artLight, ridgeFactor), oxy);
+        vec3 sssCol  = mix(venSSS, artSSS, oxy);
+        float creviceAO = clamp(0.38 + 0.72 * ridgeFactor, 0.28, 1.08);
+
+        float alpha = 1.0;
+        if (wCap > 0.01) {
+          float junctionLine = 1.0 - smoothstep(0.0, 0.24, capInfo.x);
+          vec3 cytoTint = mix(vec3(0.22, 0.04, 0.10), vec3(0.48, 0.08, 0.09), oxy);
+          vec3 juncTint = mix(vec3(0.55, 0.48, 0.68), vec3(0.92, 0.62, 0.58), oxy);
+          vec3 capSurface = mix(cytoTint, juncTint, junctionLine * 0.85);
+          capSurface = mix(capSurface, mix(vec3(0.32, 0.12, 0.34), vec3(0.62, 0.18, 0.24), oxy), capInfo.y * 0.75);
+          baseCol = mix(baseCol, capSurface, wCap);
+          alpha = mix(1.0, 0.34 + 0.30 * junctionLine + 0.18 * fresnel, wCap);
+        }
+
+        vec3 col = baseCol * (0.14 + 0.96 * diff * headAtten) * creviceAO
+                 + sssCol * (0.34 * fresnel * headAtten)
+                 + vec3(1.0, 0.80, 0.76) * spec * 0.42 * headAtten;
+
+        float fog = 1.0 - exp(-uEnvParams.w * dist * dist);
+        vec3 fogCol = mix(vec3(0.008, 0.002, 0.008), vec3(0.018, 0.002, 0.004), uEnvParams.x);
+        col = mix(col, fogCol, clamp(fog, 0.0, 1.0));
+        col = acesToneMap(col);
+        col = pow(col, vec3(1.0 / 2.2));
+        outColor = vec4(col, alpha);
+      }
+    `;
+
+    const valveVert = `#version 300 es
+      layout(location = 0) in vec3 inPos;
+      layout(location = 1) in vec3 inNormal;
+      layout(location = 2) in vec4 inMeta;
+
+      uniform mat4 uViewProj;
+      uniform mat4 uModel;
+      uniform float uOpen;
+
+      out vec3 fragWorldPos;
+      out vec3 fragNormal;
+      out vec4 fragMeta;
+
+      void main() {
+        vec3 p = inPos;
+        // Dynamic leaflet hinge opening
+        if (inMeta.z < 0.5) {
+          float hinge = smoothstep(0.0, 0.85, inMeta.y);
+          p.xy *= mix(0.22, 1.0, 1.0 - uOpen * hinge * 0.72);
+          p.z += uOpen * hinge * 0.42;
+        }
+        vec4 wp = uModel * vec4(p, 1.0);
+        fragWorldPos = wp.xyz;
+        fragNormal = normalize(mat3(uModel) * inNormal);
+        fragMeta = inMeta;
+        gl_Position = uViewProj * wp;
+      }
+    `;
+
+    const valveFrag = `#version 300 es
+      precision highp float;
+      in vec3 fragWorldPos;
+      in vec3 fragNormal;
+      in vec4 fragMeta;
+
+      uniform vec4 uCamPosTime;
+      uniform vec4 uEnvParams;
+
+      out vec4 outColor;
+
+      vec3 acesToneMap(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 N = normalize(fragNormal);
+        if (!gl_FrontFacing) N = -N;
+        vec3 toCam = uCamPosTime.xyz - fragWorldPos;
+        float dist = length(toCam);
+        vec3 V = toCam / max(dist, 0.0001);
+        float headAtten = 1.0 / (1.0 + 0.012 * dist + 0.002 * dist * dist);
+        vec3 L1 = normalize(V + vec3(0.22, 0.35, 0.15));
+        float diff1 = max(dot(N, L1), 0.0);
+        vec3 H = normalize(L1 + V);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+        float oxy = clamp(fragMeta.w, 0.0, 1.0);
+        vec3 col;
+
+        if (fragMeta.z < 0.5) {
+          float fiber = 0.5 + 0.5 * sin(fragMeta.x * 46.0 + sin(fragMeta.y * 14.0) * 1.6);
+          vec3 rootTint = mix(vec3(0.24, 0.05, 0.12), vec3(0.52, 0.10, 0.11), oxy);
+          vec3 pearlTip = mix(vec3(0.62, 0.54, 0.66), vec3(0.88, 0.72, 0.68), oxy);
+          vec3 base = mix(rootTint, pearlTip, smoothstep(0.0, 0.78, fragMeta.y)) * (0.86 + 0.18 * fiber);
+          float spec = pow(max(dot(N, H), 0.0), 60.0);
+          col = base * (0.22 + 0.90 * diff1 * headAtten)
+              + mix(vec3(0.42, 0.12, 0.28), vec3(0.88, 0.26, 0.20), oxy) * 0.32 * fresnel * headAtten
+              + vec3(1.0, 0.92, 0.90) * spec * 0.60 * headAtten;
+        } else {
+          vec3 pearlCord = mix(vec3(0.66, 0.60, 0.72), vec3(0.88, 0.78, 0.76), oxy);
+          float spec = pow(max(dot(N, H), 0.0), 76.0);
+          col = pearlCord * (0.24 + 0.92 * diff1 * headAtten) + vec3(1.0, 0.98, 0.96) * spec * 0.85 * headAtten;
+        }
+        col = acesToneMap(col);
+        col = pow(col, vec3(1.0 / 2.2));
+        outColor = vec4(col, 1.0);
+      }
+    `;
+
+    const cellVert = `#version 300 es
+      layout(location = 0) in vec3 inPos;
+      layout(location = 1) in vec3 inNormal;
+      layout(location = 2) in mat4 iModel;
+      layout(location = 6) in vec4 iParams; // x = oxy, y = deform, z = cellType, w = seed
+
+      uniform mat4 uViewProj;
+
+      out vec3 fragWorldPos;
+      out vec3 fragNormal;
+      out vec4 fragParams;
+      out vec3 fragLocalPos;
+
+      void main() {
+        vec3 p = inPos;
+        if (iParams.z < 0.8 && iParams.y > 0.01) {
+          p.x *= 1.0 + 0.35 * iParams.y;
+          p.y *= 1.0 - 0.18 * iParams.y;
+          p.z *= 1.0 - 0.18 * iParams.y;
+        }
+        vec4 wp = iModel * vec4(p, 1.0);
+        fragWorldPos = wp.xyz;
+        fragNormal = normalize(mat3(iModel) * inNormal);
+        fragParams = iParams;
+        fragLocalPos = inPos;
+        gl_Position = uViewProj * wp;
+      }
+    `;
+
+    const cellFrag = `#version 300 es
+      precision highp float;
+      in vec3 fragWorldPos;
+      in vec3 fragNormal;
+      in vec4 fragParams;
+      in vec3 fragLocalPos;
+
+      uniform vec4 uCamPosTime;
+
+      out vec4 outColor;
+
+      vec3 acesToneMap(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 N = normalize(fragNormal);
+        vec3 toCam = uCamPosTime.xyz - fragWorldPos;
+        float dist = length(toCam);
+        vec3 V = toCam / max(dist, 0.0001);
+        vec3 L1 = normalize(V + vec3(0.24, 0.42, 0.15));
+        float diff1 = max(dot(N, L1), 0.0);
+        vec3 H1 = normalize(L1 + V);
+        float spec = pow(max(dot(N, H1), 0.0), 46.0);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+
+        float oxy = clamp(fragParams.x, 0.0, 1.0);
+        float cellType = fragParams.z;
+        float seed = fragParams.w;
+        vec3 col;
+
+        if (cellType < 0.8) {
+          float r = length(fragLocalPos.xz);
+          float centerThin = 1.0 - smoothstep(0.0, 0.72, r);
+          vec3 rimCol = mix(vec3(0.16, 0.008, 0.044), vec3(0.68, 0.020, 0.028), oxy);
+          vec3 ctrCol = mix(vec3(0.32, 0.024, 0.090), vec3(0.96, 0.140, 0.095), oxy);
+          vec3 sssCol = mix(vec3(0.46, 0.065, 0.210), vec3(1.00, 0.240, 0.160), oxy);
+          vec3 baseRBC = mix(rimCol, ctrCol, centerThin * 0.62) * (0.88 + 0.20 * seed);
+          col = baseRBC * (0.24 + 1.15 * diff1) + sssCol * (fresnel * 0.75 + centerThin * 0.20)
+              + mix(vec3(0.76, 0.62, 0.84), vec3(1.0, 0.78, 0.74), oxy) * spec * 0.52;
+        } else {
+          vec3 baseWBC = mix(vec3(0.32, 0.50, 0.78), vec3(0.44, 0.68, 0.94), oxy);
+          col = baseWBC * (0.24 + 0.90 * diff1) + vec3(0.28, 0.68, 0.96) * fresnel * 0.60
+              + vec3(0.85, 0.92, 1.0) * spec * 0.35;
+        }
+        col = acesToneMap(col);
+        col = pow(col, vec3(1.0 / 2.2));
+        outColor = vec4(col, 1.0);
+      }
+    `;
+
+    const extraFrag = `#version 300 es
+      precision highp float;
+      in vec3 fragWorldPos;
+      in vec3 fragNormal;
+      in vec4 fragParams; // x = 1(TissueCell) or 2(Alveolus), y = breath, z = oxy, w = seed
+      in vec3 fragLocalPos;
+
+      uniform vec4 uCamPosTime;
+
+      out vec4 outColor;
+
+      vec3 acesToneMap(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 N = normalize(fragNormal);
+        if (!gl_FrontFacing) N = -N;
+        vec3 toCam = uCamPosTime.xyz - fragWorldPos;
+        float dist = length(toCam);
+        vec3 V = toCam / max(dist, 0.0001);
+        float atten = 1.0 / (1.0 + 0.020 * dist + 0.0048 * dist * dist);
+        vec3 L1 = normalize(V + vec3(0.28, 0.42, 0.16));
+        float diff = max(dot(N, L1), 0.0);
+        float nv = clamp(dot(N, V), 0.0, 1.0);
+        vec3 H = normalize(L1 + V);
+        float fresnel = pow(1.0 - nv, 2.6);
+        float seed = fragParams.w;
+        vec3 col;
+
+        if (fragParams.x < 1.5) {
+          float b2 = 1.0 - nv * nv;
+          float nucChord = sqrt(max(0.0, 0.21 - b2)) / 0.458;
+          vec3 cytoCol = mix(vec3(0.22, 0.08, 0.06), vec3(0.66, 0.32, 0.18), pow(nv, 0.65));
+          vec3 nucCol = vec3(0.28, 0.08, 0.28);
+          vec3 interior = mix(cytoCol, nucCol, smoothstep(0.0, 0.85, nucChord) * 0.85);
+          col = interior * (0.22 + 0.95 * diff * atten) + vec3(0.98, 0.66, 0.38) * 0.42 * fresnel * atten
+              + vec3(1.0, 0.92, 0.84) * pow(max(dot(N, H), 0.0), 46.0) * 0.45 * atten;
+        } else {
+          float breath = fragParams.y;
+          vec3 sacEdge = vec3(0.14, 0.035, 0.055);
+          vec3 sacAir = mix(vec3(0.76, 0.54, 0.52), vec3(1.00, 0.86, 0.80), 0.5 + 0.5 * breath);
+          vec3 base = mix(sacEdge, sacAir, pow(nv, 0.78));
+          col = base * (0.24 + 0.92 * diff * atten) + vec3(1.0, 0.68, 0.58) * 0.38 * fresnel * atten;
+        }
+        col = acesToneMap(col);
+        col = pow(col, vec3(1.0 / 2.2));
+        outColor = vec4(col, 1.0);
+      }
+    `;
+
+    const partVert = `#version 300 es
+      layout(location = 0) in vec4 inPosSize;
+      layout(location = 1) in vec4 inColAlpha;
+      uniform mat4 uViewProj;
+      uniform float uTime;
+      out vec4 fragColor;
+      void main() {
+        vec3 p = inPosSize.xyz;
+        p.y += sin(uTime * 2.5 + p.x * 1.7 + p.z * 1.3) * 0.08;
+        gl_Position = uViewProj * vec4(p, 1.0);
+        float d = max(gl_Position.w, 0.4);
+        gl_PointSize = clamp(inPosSize.w * 28.0 / d, 2.0, 14.0);
+        fragColor = vec4(inColAlpha.rgb, inColAlpha.a * exp(-0.005 * d * d));
+      }
+    `;
+
+    const partFrag = `#version 300 es
+      precision highp float;
+      in vec4 fragColor;
+      out vec4 outColor;
+      void main() {
+        vec2 p = gl_PointCoord * 2.0 - 1.0;
+        float r2 = dot(p, p);
+        if (r2 > 1.0) discard;
+        float soft = exp(-r2 * 3.2) * (1.0 - r2);
+        outColor = vec4(fragColor.rgb * soft, fragColor.a * soft);
+      }
+    `;
+
+    function compileShader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    function createProg(vs, fs) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    }
+
+    const vesselProg = createProg(vesselVert, vesselFrag);
+    const valveProg  = createProg(valveVert, valveFrag);
+    const cellProg   = createProg(cellVert, cellFrag);
+    const extraProg  = createProg(cellVert, extraFrag);
+    const partProg   = createProg(partVert, partFrag);
+
+    // ---------- Build Vessel Loop Mesh ----------
+    const vVerts = [], vInds = [];
+    const LOOP_SEGS = 360, RAD_SEGS = 28;
+    for (let i = 0; i <= LOOP_SEGS; i++) {
+      const f = (i % LOOP_SEGS) / LOOP_SEGS;
+      const fr = evalLoopFrame(f);
+      const rad = evalRadius(f);
+      const zone = evalZone(f);
+      const oxy = evalOxy(f);
+      const sCoord = f * 120.0;
+      const animMask = (zone < 1.0 || (zone >= 4.0 && zone < 5.0) || zone >= 5.0 || zone < 2.0) ? 1.0 : 0.0;
+      for (let j = 0; j <= RAD_SEGS; j++) {
+        const u = j / RAD_SEGS;
+        const ang = u * 2 * PI;
+        const nOut = normalize(add(mul(fr.N, Math.cos(ang)), mul(fr.B, Math.sin(ang))));
+        const pos = add(fr.pos, mul(nOut, rad));
+        const nIn = mul(nOut, -1); // inward-facing normal for interior view
+        vVerts.push(
+          pos[0], pos[1], pos[2],
+          fr.pos[0], fr.pos[1], fr.pos[2], animMask,
+          nIn[0], nIn[1], nIn[2],
+          u, sCoord, zone, oxy
+        );
+      }
+    }
+    const stride = RAD_SEGS + 1;
+    for (let i = 0; i < LOOP_SEGS; i++) {
+      for (let j = 0; j < RAD_SEGS; j++) {
+        const a = i * stride + j, b = a + stride, c = b + 1, d = a + 1;
+        vInds.push(a, d, b, d, c, b);
+      }
+    }
+
+    const vVAO = gl.createVertexArray();
+    gl.bindVertexArray(vVAO);
+    const vVBO = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vVBO);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vVerts), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 56, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 56, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 56, 28);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 56, 40);
+    const vIBO = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, vIBO);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(vInds), gl.STATIC_DRAW);
+
+    // ---------- Build Generic Valve Mesh (3-cusp + optional chordae) ----------
+    function buildValveMesh(numCusps, hasChordae, oxy) {
+      const verts = [], inds = [];
+      const U_SEGS = 16, V_SEGS = 10;
+      for (let c = 0; c < numCusps; c++) {
+        const a0 = (c / numCusps) * 2 * PI;
+        const a1 = ((c + 1) / numCusps) * 2 * PI;
+        const base = verts.length / 10;
+        for (let iv = 0; iv <= V_SEGS; iv++) {
+          const v = iv / V_SEGS;
+          for (let iu = 0; iu <= U_SEGS; iu++) {
+            const u = iu / U_SEGS;
+            const ang = lerp(a0 + 0.06, a1 - 0.06, u);
+            const arch = Math.sin(u * PI);
+            const r = lerp(0.86, 0.05 + 0.12 * (1 - arch), v);
+            const z = v * 0.48 * arch;
+            const px = r * Math.cos(ang), py = r * Math.sin(ang);
+            const nx = Math.cos(ang) * 0.35, ny = Math.sin(ang) * 0.35, nz = 0.92;
+            verts.push(px, py, z, nx, ny, nz, u, v, 0.0, oxy);
+          }
+        }
+        for (let iv = 0; iv < V_SEGS; iv++) {
+          for (let iu = 0; iu < U_SEGS; iu++) {
+            const a = base + iv*(U_SEGS+1) + iu, b = a + U_SEGS + 1, c1 = b + 1, d = a + 1;
+            inds.push(a, b, d, d, b, c1);
+          }
+        }
+        if (hasChordae) {
+          const cordsPerCusp = 8;
+          for (let k = 0; k < cordsPerCusp; k++) {
+            const u = (k + 0.5) / cordsPerCusp;
+            const ang = lerp(a0 + 0.15, a1 - 0.15, u);
+            const pA = [0.22 * Math.cos(ang), 0.22 * Math.sin(ang), 0.32];
+            const pB = [0.78 * Math.cos(ang), 0.78 * Math.sin(ang), 1.05];
+            const cBase = verts.length / 10;
+            const dir = normalize(sub(pB, pA));
+            const perp = normalize(cross(dir, [0, 0, 1]));
+            const perp2 = cross(dir, perp);
+            for (let s = 0; s <= 4; s++) {
+              const ca = (s / 4) * 2 * PI;
+              const n = add(mul(perp, Math.cos(ca)), mul(perp2, Math.sin(ca)));
+              const off = mul(n, 0.018);
+              verts.push(pA[0]+off[0], pA[1]+off[1], pA[2]+off[2], n[0], n[1], n[2], 0, 0, 1.0, oxy);
+              verts.push(pB[0]+off[0], pB[1]+off[1], pB[2]+off[2], n[0], n[1], n[2], 0, 1, 1.0, oxy);
+            }
+            for (let s = 0; s < 4; s++) {
+              const a = cBase + s*2, b = a+1, c1 = a+2, d = a+3;
+              inds.push(a, b, c1, b, d, c1);
+            }
+          }
+        }
+      }
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24);
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(inds), gl.STATIC_DRAW);
+      return { vao, count: inds.length };
+    }
+
+    const valveDefs = [
+      { f: 0.065, mesh: buildValveMesh(3, false, 1.0), type: 'systolic' }, // Aortic
+      { f: 0.400, mesh: buildValveMesh(2, false, 0.0), type: 'venous'   }, // Venous
+      { f: 0.515, mesh: buildValveMesh(3, true,  0.0), type: 'av'       }, // Tricuspid
+      { f: 0.585, mesh: buildValveMesh(3, false, 0.0), type: 'systolic' }, // Pulmonary
+      { f: 0.965, mesh: buildValveMesh(2, true,  1.0), type: 'av'       }  // Mitral
+    ];
+
+    // ---------- Build Biconcave RBC & Sphere Mesh ----------
+    function buildCellMesh(isRBC) {
+      const verts = [], inds = [];
+      const STACKS = 14, SLICES = 22;
+      for (let i = 0; i <= STACKS; i++) {
+        const phi = (i / STACKS) * PI;
+        for (let j = 0; j <= SLICES; j++) {
+          const th = (j / SLICES) * 2 * PI;
+          let x = Math.sin(phi) * Math.cos(th);
+          let y = Math.cos(phi);
+          let z = Math.sin(phi) * Math.sin(th);
+          if (isRBC) {
+            const r = Math.hypot(x, z);
+            const thick = 0.14 + 0.44 * r * r * (1.3 - 0.5 * r * r);
+            y *= thick;
+          }
+          const n = normalize([x, y * (isRBC ? 2.2 : 1.0), z]);
+          verts.push(x, y, z, n[0], n[1], n[2]);
+        }
+      }
+      for (let i = 0; i < STACKS; i++) {
+        for (let j = 0; j < SLICES; j++) {
+          const a = i*(SLICES+1) + j, b = a + SLICES + 1, c = b + 1, d = a + 1;
+          inds.push(a, b, d, d, b, c);
+        }
+      }
+      return { verts: new Float32Array(verts), inds: new Uint32Array(inds) };
+    }
+
+    function createInstancedCellGroup(meshData, maxInstances) {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, meshData.verts, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, meshData.inds, gl.STATIC_DRAW);
+
+      const instVBO = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, instVBO);
+      gl.bufferData(gl.ARRAY_BUFFER, maxInstances * 20 * 4, gl.DYNAMIC_DRAW);
+      for (let c = 0; c < 4; c++) {
+        gl.enableVertexAttribArray(2 + c);
+        gl.vertexAttribPointer(2 + c, 4, gl.FLOAT, false, 80, c * 16);
+        gl.vertexAttribDivisor(2 + c, 1);
+      }
+      gl.enableVertexAttribArray(6);
+      gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 80, 64);
+      gl.vertexAttribDivisor(6, 1);
+      return { vao, instVBO, count: meshData.inds.length };
+    }
+
+    const NUM_RBC = 150, NUM_WBC = 8;
+    const rbcGroup = createInstancedCellGroup(buildCellMesh(true), NUM_RBC);
+    const wbcGroup = createInstancedCellGroup(buildCellMesh(false), NUM_WBC);
+    const rbcData = new Float32Array(NUM_RBC * 20);
+    const wbcData = new Float32Array(NUM_WBC * 20);
+
+    const rng = mulberry32(2026);
+    const cellSeeds = [];
+    for (let i = 0; i < NUM_RBC + NUM_WBC; i++) {
+      cellSeeds.push({
+        f0: i / (NUM_RBC + NUM_WBC),
+        rFrac: 0.12 + rng() * 0.58,
+        ang: rng() * 2 * PI,
+        spin: rng() * 2 * PI,
+        scale: (i < NUM_RBC) ? (0.14 + rng() * 0.04) : (0.20 + rng() * 0.04),
+        seed: rng()
+      });
+    }
+
+    // Extravascular Tissue Cells (Systemic Capillary) + Pulmonary Alveoli (Pulmonary Capillary)
+    const NUM_EXTRA = 72;
+    const extraGroup = createInstancedCellGroup(buildCellMesh(false), NUM_EXTRA);
+    const extraData = new Float32Array(NUM_EXTRA * 20);
+    const extraItems = [];
+    // 36 Tissue Cells around Systemic Capillary (f in 0.25..0.32)
+    for (let i = 0; i < 36; i++) {
+      const f = 0.245 + (i / 36) * 0.08;
+      const fr = evalLoopFrame(f);
+      const ang = i * 2.39996;
+      const rad = evalRadius(f) + 0.35 + rng() * 0.55;
+      const pos = add(fr.pos, add(mul(fr.N, Math.cos(ang)*rad), mul(fr.B, Math.sin(ang)*rad)));
+      extraItems.push({ pos, scale: 0.26 + rng() * 0.12, type: 1.0, seed: rng() });
+    }
+    // 36 Pulmonary Alveoli grape-clusters around Pulmonary Capillary (f in 0.74..0.82)
+    for (let i = 0; i < 36; i++) {
+      const f = 0.74 + (i / 36) * 0.08;
+      const fr = evalLoopFrame(f);
+      const ang = i * 2.39996;
+      const rad = evalRadius(f) + 0.38 + rng() * 0.45;
+      const pos = add(fr.pos, add(mul(fr.N, Math.cos(ang)*rad), mul(fr.B, Math.sin(ang)*rad)));
+      extraItems.push({ pos, scale: 0.34 + rng() * 0.14, type: 2.0, seed: rng() });
+    }
+
+    // Gas Exchange Particles (O2 & CO2)
+    const NUM_PARTS = 600;
+    const partData = new Float32Array(NUM_PARTS * 8);
+    for (let i = 0; i < NUM_PARTS; i++) {
+      const isSys = i < NUM_PARTS / 2;
+      const f = isSys ? (0.245 + rng() * 0.085) : (0.74 + rng() * 0.085);
+      const fr = evalLoopFrame(f);
+      const ang = rng() * 2 * PI;
+      const rad = rng() * 1.1;
+      const p = add(fr.pos, add(mul(fr.N, Math.cos(ang)*rad), mul(fr.B, Math.sin(ang)*rad)));
+      partData[i*8+0] = p[0]; partData[i*8+1] = p[1]; partData[i*8+2] = p[2]; partData[i*8+3] = 0.5 + rng()*0.7;
+      if (isSys) { // O2 diffusing out (warm cyan-gold)
+        partData[i*8+4] = 0.35; partData[i*8+5] = 0.85; partData[i*8+6] = 1.0; partData[i*8+7] = 0.75;
+      } else {     // O2 in / CO2 out
+        const isO2 = (i % 2 === 0);
+        partData[i*8+4] = isO2 ? 0.35 : 0.85;
+        partData[i*8+5] = isO2 ? 0.90 : 0.45;
+        partData[i*8+6] = isO2 ? 1.0  : 0.95;
+        partData[i*8+7] = 0.75;
+      }
+    }
+    const partVAO = gl.createVertexArray();
+    gl.bindVertexArray(partVAO);
+    const partVBO = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, partVBO);
+    gl.bufferData(gl.ARRAY_BUFFER, partData, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16);
+
+    // ---------- Stations & Educational Data ----------
+    const stations = [
+      { f: 0.008, name: '1. 左心室', eng: 'Left Ventricle', oxy: true,
+        desc: '左心室擁有最厚實的心肌壁與網狀心室肉柱，負責將來自肺靜脈的鮮紅充氧血強力泵出主動脈瓣，推動全身體循環。',
+        mech: '💓 心動週期：心室收縮期（Systole）腔壁向內收縮，壓力急升至 ~120 mmHg 推開主動脈瓣。' },
+      { f: 0.055, name: '2. 主動脈瓣', eng: 'Aortic Valve', oxy: true,
+        desc: '位於左心室與主動脈交界的三葉半月瓣。心室收縮時被血流推開；心室舒張時主動脈回壓使瓣膜緊閉，防止血液逆流。',
+        mech: '🚪 瓣膜機制：三片半月狀纖維瓣葉隨心搏同步開合。' },
+      { f: 0.150, name: '3. 體動脈', eng: 'Systemic Arteries', oxy: true,
+        desc: '管壁富含彈性纖維與平滑肌，能隨心室收縮產生彈性擴張（Windkessel 效應），將脈動血流平滑推向全身器官。',
+        mech: '🩸 血氧狀態：血紅素飽含氧氣（SpO₂ ≈ 98%），呈鮮明動脈猩紅色。' },
+      { f: 0.285, name: '4. 體微血管與組織細胞', eng: 'Systemic Capillary & Tissue', oxy: true,
+        desc: '管壁僅由單層六角形內皮細胞構成，呈現半透明視窗！外側可見帶有紫色細胞核的立體組織細胞，氧氣在此擴散進入組織進行細胞呼吸。',
+        mech: '🔄 氣體交換：O₂ 釋出給組織細胞，血液由鮮紅轉為暗紫紅（SpO₂ 98% → 75%），紅血球亦配合窄管徑變形。' },
+      { f: 0.400, name: '5. 體靜脈與靜脈瓣', eng: 'Systemic Veins & Venous Valve', oxy: false,
+        desc: '收集全身組織回流的缺氧血，管腔內設有雙葉靜脈瓣以抵抗重力、防止血液逆流，緩慢匯入右心房。',
+        mech: '🩸 血氧狀態：缺氧靜脈血呈深紫紅／棗紅色（SpO₂ ≈ 75%）。' },
+      { f: 0.505, name: '6. 右心房與三尖瓣', eng: 'Right Atrium & Tricuspid Valve', oxy: false,
+        desc: '右心房接收上、下腔靜脈的缺氧血，經由附著 36 條白色膠原腱索的「三尖瓣」流入右心室；腱索可在心室收縮時拉住瓣葉不致外翻。',
+        mech: '🧵 構造亮點：可清楚觀察連接瓣葉與乳頭肌的白色腱索（Chordae Tendineae）。' },
+      { f: 0.575, name: '7. 右心室與肺動脈瓣', eng: 'Right Ventricle & Pulmonary Valve', oxy: false,
+        desc: '右心室心肌較左心室薄（僅需將血推往鄰近的肺臟，壓力 ~25 mmHg），收縮時將缺氧血經由肺動脈瓣泵入肺動脈。',
+        mech: '🫁 肺循環起點：肺動脈是人體少數「運送缺氧血」的動脈。' },
+      { f: 0.785, name: '8. 肺微血管與呼吸肺泡', eng: 'Pulmonary Capillary & Alveoli', oxy: false,
+        desc: '透過半透明肺微血管壁，外側可見隨呼吸節律擴張收縮的葡萄狀立體肺泡囊！肺泡內高濃度 O₂ 擴散進入紅血球，CO₂ 則排出至肺泡呼出。',
+        mech: '🌬️ 氧合奇蹟：血液在此由暗紫紅重新變回鮮紅充氧血（SpO₂ 75% → 98%）。' },
+      { f: 0.875, name: '9. 肺靜脈', eng: 'Pulmonary Veins', oxy: true,
+        desc: '將剛在肺泡完成氧合的鮮紅充氧血，平穩送回左心房。',
+        mech: '🩸 特殊定義：肺靜脈是人體少數「運送充氧血」的靜脈。' },
+      { f: 0.955, name: '10. 左心房與二尖瓣', eng: 'Left Atrium & Mitral Valve', oxy: true,
+        desc: '左心房將充氧血經由雙葉構造的「二尖瓣（僧帽瓣）」及白色腱索送回左心室，完成完整雙循環並無縫展開下一輪心跳。',
+        mech: '🔁 雙循環閉環：血液每循環全身一圈，皆會兩度經過心臟（右心推肺循環、左心推體循環）。' }
+    ];
+
+    const stationList = document.getElementById('stationList');
+    const stationBtns = [];
+    stations.forEach((st, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'station-btn' + (idx === 0 ? ' active' : '');
+      const color = st.oxy ? '#ff4757' : '#9b59b6';
+      btn.innerHTML = `<span>${st.name}</span><span class="dot-oxy" style="background:${color}"></span>`;
+      btn.onclick = () => {
+        uProgress = st.f;
+        sldProgress.value = uProgress.toFixed(4);
+        lblProgress.textContent = Math.round(uProgress * 100) + '%';
+        updateStationCard(idx);
+      };
+      stationList.appendChild(btn);
+      stationBtns.push(btn);
+    });
+
+    let currentStationIdx = 0;
+    function updateStationCard(idx) {
+      currentStationIdx = idx;
+      const st = stations[idx];
+      document.getElementById('infoTitle').textContent = `${st.name.replace(/^\d+\.\s*/, '')} (${st.eng})`;
+      document.getElementById('infoEng').textContent = st.oxy ? '充氧血 Oxygenated' : '缺氧血 Deoxygenated';
+      document.getElementById('infoDesc').textContent = st.desc;
+      document.getElementById('infoMech').textContent = st.mech;
+      stationBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+    }
+
+    // ---------- UI & Controls ----------
+    let camMode = 'follow', playing = true, uProgress = 0.008, bpm = 72, speedMul = 1.0;
+    let showParticles = true, showCells = true, showExtra = true;
+    let orbitYaw = 0.5, orbitPitch = 0.35, orbitDist = 3.6;
+    let isDragging = false, lastX = 0, lastY = 0;
+
+    const btnFollow = document.getElementById('camFollow');
+    const btnOrbit = document.getElementById('camOrbit');
+    function setCamMode(m) {
+      camMode = m;
+      btnFollow.classList.toggle('active', m === 'follow');
+      btnOrbit.classList.toggle('active', m === 'orbit');
+    }
+    btnFollow.onclick = () => setCamMode('follow');
+    btnOrbit.onclick = () => setCamMode('orbit');
+
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    btnPlayPause.onclick = () => {
+      playing = !playing;
+      btnPlayPause.textContent = playing ? '⏸ 暫停' : '▶ 播放';
+    };
+    document.getElementById('btnReset').onclick = () => {
+      uProgress = 0.008; orbitYaw = 0.5; orbitPitch = 0.35; orbitDist = 3.6;
+      setCamMode('follow'); updateStationCard(0);
+    };
+
+    const sldProgress = document.getElementById('sldProgress');
+    const lblProgress = document.getElementById('lblProgress');
+    sldProgress.oninput = () => {
+      uProgress = parseFloat(sldProgress.value);
+      lblProgress.textContent = Math.round(uProgress * 100) + '%';
+    };
+
+    const sldBpm = document.getElementById('sldBpm');
+    const lblBpm = document.getElementById('lblBpm');
+    sldBpm.oninput = () => { bpm = parseInt(sldBpm.value, 10); lblBpm.textContent = bpm + ' BPM'; };
+
+    const sldSpeed = document.getElementById('sldSpeed');
+    const lblSpeed = document.getElementById('lblSpeed');
+    sldSpeed.oninput = () => { speedMul = parseFloat(sldSpeed.value); lblSpeed.textContent = speedMul.toFixed(1) + '×'; };
+
+    document.getElementById('chkParticles').onchange = e => { showParticles = e.target.checked; };
+    document.getElementById('chkCells').onchange = e => { showCells = e.target.checked; };
+    document.getElementById('chkExtra').onchange = e => { showExtra = e.target.checked; };
+
+    canvas.addEventListener('pointerdown', e => {
+      isDragging = true; lastX = e.clientX; lastY = e.clientY;
+      if (camMode !== 'orbit') setCamMode('orbit');
+    });
+    window.addEventListener('pointermove', e => {
+      if (!isDragging) return;
+      orbitYaw -= (e.clientX - lastX) * 0.006;
+      orbitPitch = clamp(orbitPitch + (e.clientY - lastY) * 0.006, -1.45, 1.45);
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      if (camMode !== 'orbit') setCamMode('orbit');
+      orbitDist = clamp(orbitDist * (1 + e.deltaY * 0.001), 0.6, 22.0);
+    }, { passive: false });
+
+    // ---------- SpO2 Monitor ----------
+    const spo2Canvas = document.getElementById('spo2Canvas');
+    const sctx = spo2Canvas.getContext('2d');
+    const spo2ValEl = document.getElementById('spo2Val');
+    const cardiacPhaseEl = document.getElementById('cardiacPhase');
+
+    function drawMonitor(u, beatPhase) {
+      const w = spo2Canvas.width, h = spo2Canvas.height;
+      sctx.clearRect(0, 0, w, h);
+      sctx.strokeStyle = 'rgba(235,110,120,0.16)';
+      sctx.lineWidth = 1;
+      sctx.beginPath();
+      sctx.moveTo(0, h*0.25); sctx.lineTo(w, h*0.25);
+      sctx.moveTo(0, h*0.75); sctx.lineTo(w, h*0.75);
+      sctx.stroke();
+
+      sctx.strokeStyle = '#ff5e57';
+      sctx.lineWidth = 2;
+      sctx.beginPath();
+      for (let x = 0; x < w; x++) {
+        const f = ((u + (x/w - 0.75)*0.5) % 1 + 1) % 1;
+        const oxy = evalOxy(f);
+        const y = h * 0.80 - oxy * (h * 0.60);
+        if (x === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y);
+      }
+      sctx.stroke();
+
+      const curOxy = evalOxy(u);
+      const spo2 = Math.round(75 + curOxy * 23);
+      const my = h * 0.80 - curOxy * (h * 0.60);
+      sctx.fillStyle = curOxy > 0.5 ? '#ff5e57' : '#a55eea';
+      sctx.beginPath(); sctx.arc(w*0.75, my, 4.5, 0, PI*2); sctx.fill();
+
+      spo2ValEl.textContent = `SpO₂ ${spo2}%`;
+      spo2ValEl.style.color = curOxy > 0.5 ? '#ff5e57' : '#c58af9';
+      cardiacPhaseEl.textContent = (beatPhase < 0.36) ? '心室收縮期 Systole' : '心室舒張期 Diastole';
+    }
+
+    // ---------- Uniform Locations ----------
+    const vLoc = {
+      vp: gl.getUniformLocation(vesselProg, 'uViewProj'),
+      cam: gl.getUniformLocation(vesselProg, 'uCamPosTime'),
+      env: gl.getUniformLocation(vesselProg, 'uEnvParams'),
+      pulse: gl.getUniformLocation(vesselProg, 'uPulseParams')
+    };
+    const valLoc = {
+      vp: gl.getUniformLocation(valveProg, 'uViewProj'),
+      mod: gl.getUniformLocation(valveProg, 'uModel'),
+      open: gl.getUniformLocation(valveProg, 'uOpen'),
+      cam: gl.getUniformLocation(valveProg, 'uCamPosTime'),
+      env: gl.getUniformLocation(valveProg, 'uEnvParams')
+    };
+    const cLoc = {
+      vp: gl.getUniformLocation(cellProg, 'uViewProj'),
+      cam: gl.getUniformLocation(cellProg, 'uCamPosTime')
+    };
+    const eLoc = {
+      vp: gl.getUniformLocation(extraProg, 'uViewProj'),
+      cam: gl.getUniformLocation(extraProg, 'uCamPosTime')
+    };
+    const pLoc = {
+      vp: gl.getUniformLocation(partProg, 'uViewProj'),
+      time: gl.getUniformLocation(partProg, 'uTime')
+    };
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let lastTime = performance.now();
+    let totalTime = 0;
+    const BASE_DURATION = 55.0;
+
+    function frame(now) {
+      if (!Number.isFinite(now)) now = performance.now();
+      const dt = clamp((now - lastTime) / 1000, 0, 0.1);
+      lastTime = now;
+      totalTime += dt;
+
+      if (playing) {
+        uProgress = ((uProgress + (dt * speedMul * (bpm / 72.0)) / BASE_DURATION) % 1 + 1) % 1;
+        sldProgress.value = uProgress.toFixed(4);
+        lblProgress.textContent = Math.round(uProgress * 100) + '%';
+
+        // Auto-update active station highlight
+        let bestIdx = 0, bestD = 999;
+        for (let i = 0; i < stations.length; i++) {
+          const d = Math.abs(stations[i].f - uProgress);
+          if (d < bestD) { bestD = d; bestIdx = i; }
+        }
+        if (bestIdx !== currentStationIdx && bestD < 0.03) updateStationCard(bestIdx);
+      }
+
+      const beatPhase = (totalTime * (bpm / 60.0)) % 1.0;
+      const lvSystole = Math.pow(Math.max(0, Math.sin(clamp(beatPhase / 0.36, 0, 1) * PI)), 1.6);
+      const raSystole = Math.pow(Math.max(0, Math.sin(clamp((beatPhase - 0.72) / 0.25, 0, 1) * PI)), 1.4);
+      const breath = 0.5 + 0.5 * Math.sin(totalTime * 1.4);
+      const oxyEnv = evalOxy(uProgress);
+
+      const curFr = evalLoopFrame(uProgress);
+      let camPos, camTarget;
+      if (camMode === 'follow') {
+        const tgtFr = evalLoopFrame(uProgress + 0.018);
+        camPos = add(curFr.pos, mul(curFr.B, 0.12));
+        camTarget = tgtFr.pos;
+      } else {
+        camTarget = curFr.pos;
+        camPos = [
+          camTarget[0] + orbitDist * Math.cos(orbitPitch) * Math.sin(orbitYaw),
+          camTarget[1] + orbitDist * Math.sin(orbitPitch),
+          camTarget[2] + orbitDist * Math.cos(orbitPitch) * Math.cos(orbitYaw)
+        ];
+      }
+
+      const aspect = canvas.width / Math.max(canvas.height, 1);
+      const vpMat = mulMat4(perspectiveGL(62 * PI / 180, aspect, 0.05, 80.0), lookAtGL(camPos, camTarget, [0, 1, 0]));
+
+      gl.clearColor(lerp(0.012, 0.032, oxyEnv), 0.004, lerp(0.018, 0.008, oxyEnv), 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      // 1. Opaque Valves
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.disable(gl.CULL_FACE);
+      gl.useProgram(valveProg);
+      gl.uniformMatrix4fv(valLoc.vp, false, vpMat);
+      gl.uniform4f(valLoc.cam, camPos[0], camPos[1], camPos[2], totalTime);
+      gl.uniform4f(valLoc.env, oxyEnv, lvSystole, 1.0, 0.012);
+      for (const vd of valveDefs) {
+        const fr = evalLoopFrame(vd.f);
+        const rad = evalRadius(vd.f);
+        const mod = makeBasisMat4(fr.pos, fr.N, fr.B, fr.T, rad * 0.95);
+        let openAmt = 0.0;
+        if (vd.type === 'systolic') openAmt = lvSystole;
+        else if (vd.type === 'av') openAmt = 1.0 - lvSystole;
+        else openAmt = 0.35 + 0.45 * Math.sin(beatPhase * 2 * PI);
+        gl.uniformMatrix4fv(valLoc.mod, false, mod);
+        gl.uniform1f(valLoc.open, openAmt);
+        gl.bindVertexArray(vd.mesh.vao);
+        gl.drawElements(gl.TRIANGLES, vd.mesh.count, gl.UNSIGNED_INT, 0);
+      }
+
+      // 2. Extravascular Tissue Cells & Pulmonary Alveoli
+      if (showExtra) {
+        for (let i = 0; i < extraItems.length; i++) {
+          const it = extraItems[i];
+          const sc = it.type > 1.5 ? it.scale * (0.92 + 0.16 * breath) : it.scale;
+          const off = i * 20;
+          extraData[off+0]=sc; extraData[off+1]=0; extraData[off+2]=0; extraData[off+3]=0;
+          extraData[off+4]=0; extraData[off+5]=sc; extraData[off+6]=0; extraData[off+7]=0;
+          extraData[off+8]=0; extraData[off+9]=0; extraData[off+10]=sc; extraData[off+11]=0;
+          extraData[off+12]=it.pos[0]; extraData[off+13]=it.pos[1]; extraData[off+14]=it.pos[2]; extraData[off+15]=1;
+          extraData[off+16]=it.type; extraData[off+17]=breath; extraData[off+18]=oxyEnv; extraData[off+19]=it.seed;
+        }
+        gl.useProgram(extraProg);
+        gl.uniformMatrix4fv(eLoc.vp, false, vpMat);
+        gl.uniform4f(eLoc.cam, camPos[0], camPos[1], camPos[2], totalTime);
+        gl.bindVertexArray(extraGroup.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, extraGroup.instVBO);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, extraData);
+        gl.drawElementsInstanced(gl.TRIANGLES, extraGroup.count, gl.UNSIGNED_INT, 0, NUM_EXTRA);
+      }
+
+      // 3. Instanced RBCs & WBCs
+      if (showCells) {
+        const flowShift = (totalTime * speedMul * (bpm / 72.0)) / BASE_DURATION;
+        for (let i = 0; i < NUM_RBC + NUM_WBC; i++) {
+          const cs = cellSeeds[i];
+          const f = ((cs.f0 + flowShift) % 1 + 1) % 1;
+          const fr = evalLoopFrame(f);
+          const rMax = evalRadius(f) * 0.65;
+          const pos = add(fr.pos, add(mul(fr.N, Math.cos(cs.ang)*rMax*cs.rFrac), mul(fr.B, Math.sin(cs.ang)*rMax*cs.rFrac)));
+          // 3D shear-flow tumbling (pitch + roll + yaw) so biconcave side profiles are clearly visible
+          const spinAng = cs.spin + totalTime * (1.3 + cs.seed * 0.9);
+          const pitchAng = cs.ang * 1.7 + totalTime * (1.8 + cs.seed * 1.4);
+          const rollAng = cs.spin * 0.9 + totalTime * (1.1 + cs.seed * 0.8);
+
+          const c1 = Math.cos(spinAng), s1 = Math.sin(spinAng);
+          const c2 = Math.cos(pitchAng), s2 = Math.sin(pitchAng);
+          const c3 = Math.cos(rollAng), s3 = Math.sin(rollAng);
+
+          // Rotate (N, T, B) around T, then pitch around N1, then roll around B2
+          const N1 = add(mul(fr.N, c1), mul(fr.B, s1));
+          const B1 = sub(mul(fr.B, c1), mul(fr.N, s1));
+          const T2 = add(mul(fr.T, c2), mul(B1, s2));
+          const B2 = sub(mul(B1, c2), mul(fr.T, s2));
+          const axX = add(mul(N1, c3), mul(T2, s3));
+          const axY = sub(mul(T2, c3), mul(N1, s3));
+          const axZ = B2;
+          const mod = makeBasisMat4(pos, axX, axY, axZ, cs.scale);
+          const oxy = evalOxy(f);
+          const isCap = (evalZone(f) > 2.0 && evalZone(f) < 3.0) ? 1.0 : 0.0;
+
+          if (i < NUM_RBC) {
+            const off = i * 20;
+            rbcData.set(mod, off);
+            rbcData[off+16] = oxy; rbcData[off+17] = isCap; rbcData[off+18] = 0.0; rbcData[off+19] = cs.seed;
+          } else {
+            const off = (i - NUM_RBC) * 20;
+            wbcData.set(mod, off);
+            wbcData[off+16] = oxy; wbcData[off+17] = 0.0; wbcData[off+18] = 1.0; wbcData[off+19] = cs.seed;
+          }
+        }
+        gl.useProgram(cellProg);
+        gl.uniformMatrix4fv(cLoc.vp, false, vpMat);
+        gl.uniform4f(cLoc.cam, camPos[0], camPos[1], camPos[2], totalTime);
+
+        gl.bindVertexArray(rbcGroup.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, rbcGroup.instVBO);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, rbcData);
+        gl.drawElementsInstanced(gl.TRIANGLES, rbcGroup.count, gl.UNSIGNED_INT, 0, NUM_RBC);
+
+        gl.bindVertexArray(wbcGroup.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, wbcGroup.instVBO);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, wbcData);
+        gl.drawElementsInstanced(gl.TRIANGLES, wbcGroup.count, gl.UNSIGNED_INT, 0, NUM_WBC);
+      }
+
+      // 4. Vessel Walls (rendered after cells so semi-transparent capillaries reveal tissue cells & alveoli outside!)
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(vesselProg);
+      gl.uniformMatrix4fv(vLoc.vp, false, vpMat);
+      gl.uniform4f(vLoc.cam, camPos[0], camPos[1], camPos[2], totalTime);
+      gl.uniform4f(vLoc.env, oxyEnv, lvSystole, 1.0, 0.014);
+      gl.uniform4f(vLoc.pulse, beatPhase, raSystole, 0.0, 1.0);
+      gl.bindVertexArray(vVAO);
+      gl.drawElements(gl.TRIANGLES, vInds.length, gl.UNSIGNED_INT, 0);
+
+      // 5. Gas Exchange Particles
+      if (showParticles) {
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
+        gl.depthMask(false);
+        gl.useProgram(partProg);
+        gl.uniformMatrix4fv(pLoc.vp, false, vpMat);
+        gl.uniform1f(pLoc.time, totalTime);
+        gl.bindVertexArray(partVAO);
+        gl.drawArrays(gl.POINTS, 0, NUM_PARTS);
+      }
+
+      drawMonitor(uProgress, beatPhase);
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
