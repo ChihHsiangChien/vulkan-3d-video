@@ -2,8 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D 互動教材：大腦神經元與突觸衝動傳導（科學修正版）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>神經元與突觸傳導 3D 互動教材</title>
   <style>
     :root {
       --bg-panel: rgba(11, 16, 30, 0.80);
@@ -15,16 +15,32 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      width: 100%; height: 100%; overflow: hidden;
+      width: 100%; height: 100dvh; overflow: hidden;
       background: #080c18; color: var(--text);
       font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
-      user-select: none;
+      user-select: none; -webkit-user-select: none;
     }
-    #glCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+    #glCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100dvh; display: block; cursor: grab;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .home-link {
+      display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px;
+      color: #7cc6d9; font-size: 12px; font-weight: 600; text-decoration: none;
+    }
+    .home-link:hover { text-decoration: underline; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 7px; font-size: 11.5px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
     #glCanvas:active { cursor: grabbing; }
 
     .header {
-      position: fixed; top: 14px; left: 14px; z-index: 10;
+      position: fixed; z-index: 10;
+      top: calc(14px + env(safe-area-inset-top));
+      left: calc(14px + env(safe-area-inset-left));
       background: var(--bg-panel); backdrop-filter: blur(12px);
       border: 1px solid var(--border); border-radius: 12px;
       padding: 11px 15px; max-width: 455px;
@@ -44,13 +60,20 @@
     }
 
     .controls {
-      position: fixed; top: 14px; right: 14px; z-index: 10;
-      width: 300px; max-height: calc(100vh - 28px); overflow-y: auto;
+      position: fixed; z-index: 10;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      width: 300px; max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
       background: var(--bg-panel); backdrop-filter: blur(12px);
       border: 1px solid var(--border); border-radius: 12px;
       padding: 13px; display: flex; flex-direction: column; gap: 11px;
       box-shadow: 0 8px 32px rgba(0,0,0,0.45);
     }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .panel-head .section-title { margin-bottom: 0; }
+    #btnPanelToggle { min-width: 76px; }
+    .controls.collapsed > :not(.panel-head) { display: none; }
     .section-title {
       font-size: 10.5px; font-weight: 700; text-transform: uppercase;
       letter-spacing: 0.8px; color: var(--accent-cyan); margin-bottom: 5px;
@@ -60,7 +83,8 @@
     button {
       background: rgba(30, 50, 78, 0.55); color: var(--text);
       border: 1px solid rgba(110, 180, 230, 0.25); border-radius: 8px;
-      padding: 7px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      min-height: 44px; padding: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      font-family: inherit;
       transition: all 0.15s ease;
     }
     button:hover { background: rgba(50, 82, 122, 0.7); border-color: var(--accent-cyan); }
@@ -69,9 +93,9 @@
     .slider-row { display: flex; flex-direction: column; gap: 3px; }
     .slider-label { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
     .slider-label span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
-    .toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; padding: 2px 0; }
-    .toggle-row input { width: 16px; height: 16px; accent-color: var(--accent-cyan); cursor: pointer; }
+    input[type="range"] { width: 100%; height: 32px; accent-color: var(--accent); cursor: pointer; touch-action: pan-y; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; min-height: 44px; padding: 2px 0; cursor: pointer; }
+    .toggle-row input { width: 22px; height: 22px; flex: none; accent-color: var(--accent-cyan); cursor: pointer; }
 
     .scope-box {
       background: rgba(6, 10, 20, 0.75);
@@ -82,8 +106,11 @@
     .mv-val { font-weight: 700; font-size: 14px; color: var(--accent); font-variant-numeric: tabular-nums; }
 
     .info-card {
-      position: fixed; bottom: 14px; left: 14px; z-index: 10;
-      width: 410px; max-width: calc(100vw - 340px);
+      position: fixed; z-index: 10;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      left: calc(14px + env(safe-area-inset-left));
+      width: 410px; max-width: calc(100vw - 354px);
+      max-height: 42dvh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
       background: var(--bg-panel); backdrop-filter: blur(12px);
       border: 1px solid var(--border); border-radius: 12px;
       padding: 13px 15px; box-shadow: 0 8px 32px rgba(0,0,0,0.45);
@@ -104,7 +131,8 @@
       position: absolute; transform: translate(-50%, -50%);
       pointer-events: auto; cursor: pointer;
       display: flex; align-items: center; gap: 6px;
-      padding: 4px 10px 4px 6px; border-radius: 999px;
+      min-height: 44px; white-space: nowrap;
+      padding: 6px 12px 6px 10px; border-radius: 999px;
       background: rgba(10, 16, 30, 0.85);
       border: 1px solid rgba(72, 184, 208, 0.65);
       color: #fff; font-size: 11.5px; font-weight: 600;
@@ -115,12 +143,41 @@
       transform: translate(-50%, -50%) scale(1.08);
       border-color: var(--accent); background: rgba(35, 28, 12, 0.92);
     }
-    .hotspot .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-cyan); }
+    .hotspot .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--accent-cyan); }
     .hotspot.impulse .dot, .hotspot.selected .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 
-    @media (max-width: 820px) {
-      .controls { width: 245px; top: auto; bottom: 14px; max-height: 52vh; }
-      .info-card { display: none; }
+    @media (max-width: 760px) {
+      .header {
+        top: calc(10px + env(safe-area-inset-top));
+        left: calc(10px + env(safe-area-inset-left));
+        right: calc(10px + env(safe-area-inset-right));
+        max-width: none; padding: 9px 12px;
+      }
+      .header h1 { font-size: 14.5px; }
+      .header p { display: none; }
+      .note-viz { font-size: 10.5px; }
+      .home-link { min-height: 32px; }
+      .controls {
+        left: calc(10px + env(safe-area-inset-left));
+        right: calc(10px + env(safe-area-inset-right));
+        width: auto; top: auto;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        max-height: 54dvh;
+      }
+      .info-card {
+        left: calc(10px + env(safe-area-inset-left));
+        right: calc(10px + env(safe-area-inset-right));
+        width: auto; max-width: none;
+        bottom: calc(78px + env(safe-area-inset-bottom));
+        max-height: 27dvh; padding: 10px 12px;
+      }
+      body.controls-open .info-card { display: none; }
+      .hotspot { font-size: 11px; padding: 6px 10px 6px 8px; }
+    }
+    @media (max-height: 500px) {
+      .header p, .note-viz, .home-link { display: none; }
+      .header { padding: 8px 12px; }
+      .info-card { max-height: 34dvh; }
     }
   </style>
 </head>
@@ -129,12 +186,23 @@
   <div id="hotspotLayer"></div>
 
   <div class="header">
-    <h1>大腦神經元因果傳導與突觸機制 <span class="badge">科學修正版</span></h1>
-    <p>完整呈現動態極化與拓樸傳導：樹突向心匯聚（EPSP）→ 軸丘觸發 → 髓鞘蘭氏結跳躍傳導 → 突觸間隙化學傳遞。</p>
-    <div class="note-viz">🔬 視覺化說明：琥珀金／水青色光輝代表電壓／鈣離子螢光顯微成像（如 GCaMP 隱喻），實際活體神經元不會發出肉眼可見光。</div>
+    <h1>神經元與突觸傳導 <span class="badge">WebGL2 互動教材</span></h1>
+    <p>樹突匯聚訊號，經細胞體與軸丘整合後，沿軸突傳到突觸，再以化學物質傳給下一個神經元。</p>
+    <div class="note-viz">示意模型：顏色與光輝代表電位變化（如螢光成像），實際神經元不會發出肉眼可見光；構造比例經放大以便觀察。</div>
+    <div class="legend">
+      <span><i style="background:#3d7ea6"></i>細胞體與軸突</span>
+      <span><i style="background:#2fae72"></i>樹突</span>
+      <span><i style="background:#c44bb5"></i>突觸前末梢</span>
+      <span><i style="background:#f2a922"></i>電位訊號</span>
+    </div>
+    <a class="home-link" href="https://chihhsiangchien.github.io/">回「玩生物學生物」首頁</a>
   </div>
 
-  <div class="controls">
+  <div class="controls" id="controlsPanel">
+    <div class="panel-head">
+      <div class="section-title">控制面板</div>
+      <button id="btnPanelToggle" type="button" aria-expanded="true" aria-controls="controlsPanel">收合</button>
+    </div>
     <div>
       <div class="section-title">攝影機視角</div>
       <div class="btn-group three">
@@ -147,8 +215,8 @@
     <div>
       <div class="section-title">播放與生理參數</div>
       <div class="btn-group" style="margin-bottom:8px;">
-        <button id="btnPlayPause">⏸ 暫停</button>
-        <button id="btnReset">↺ 重設視角</button>
+        <button id="btnPlayPause">暫停</button>
+        <button id="btnReset">重設視角</button>
       </div>
       <div class="slider-row">
         <div class="slider-label"><span>迴路進度</span><span id="lblProgress">0%</span></div>
@@ -191,14 +259,20 @@
   <div class="info-card">
     <h2><span id="infoTitle">動作電位與跳躍傳導</span><span class="eng" id="infoEng">Saltatory Conduction</span></h2>
     <p id="infoDesc">長軸突被寡突膠質細胞形成的「髓鞘」分段包覆絕緣，動作電位僅在裸露的「蘭氏結」處再生，實現高速跳躍傳導，且單向不逆流。</p>
-    <div class="mechanism" id="infoMech">💡 點擊畫面標籤可檢視：樹突向心匯聚、軸丘觸發、髓鞘／蘭氏結、突觸間隙（20–40 nm 實體分隔）。</div>
+    <div class="mechanism" id="infoMech">操作提示：點擊畫面標籤可檢視：樹突向心匯聚、軸丘觸發、髓鞘／蘭氏結、突觸間隙（20–40 nm 實體分隔）。</div>
   </div>
 
   <script>
   (() => {
     const canvas = document.getElementById('glCanvas');
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
-    if (!gl) { alert('您的瀏覽器不支援 WebGL2'); return; }
+    if (!gl) {
+      const msg = document.createElement('div');
+      msg.textContent = '您的瀏覽器不支援 WebGL2，請改用新版 Chrome、Edge、Firefox 或 Safari。';
+      msg.style.cssText = 'position:fixed;inset:auto 16px 16px 16px;z-index:20;background:rgba(11,16,30,.94);border:1px solid rgba(110,180,230,.4);border-radius:12px;padding:16px;font-size:15px;line-height:1.6;';
+      document.body.appendChild(msg);
+      return;
+    }
 
     const PI = Math.PI;
     const add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
@@ -739,7 +813,12 @@
     };
 
     // ---------- Interactive State & Anatomy ----------
-    let camMode = 'follow', playing = true, uProgress = 0.0, speedMul = 1.0, glowScale = 1.0;
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramU = parseFloat(urlParams.get('u'));
+    let camMode = ['follow', 'orbit', 'synapse'].includes(urlParams.get('cam')) ? urlParams.get('cam') : 'follow';
+    let playing = urlParams.get('paused') !== '1';
+    let uProgress = Number.isFinite(paramU) ? ((paramU % 1) + 1) % 1 : 0.0;
+    let speedMul = 1.0, glowScale = 1.0;
     let showSparks = true, showHotspots = true;
     let orbitYaw = 0.65, orbitPitch = 0.35, orbitDist = 7.2, orbitTarget = [0,0,0];
     let isDragging = false, lastX = 0, lastY = 0;
@@ -749,25 +828,25 @@
         title: '軸丘與跳躍傳導 (AIS & Saltatory)',
         eng: 'Myelin & Nodes of Ranvier',
         desc: '長軸突被髓鞘（淺灰青色絕緣層）分段包覆，動作電位只在裸露的「蘭氏結」處再生跳躍前進，因此傳導極快且僅單向往前（不反應期防止逆流）。',
-        mech: '🔬 觀察重點：髓鞘本身不會發光，僅暴露的蘭氏結依序亮起，呈現真實跳躍傳導。'
+        mech: '觀察重點：髓鞘本身不會發光，僅暴露的蘭氏結依序亮起，呈現真實跳躍傳導。'
       },
       soma: {
         title: '細胞體與軸丘整合 (Soma & AIS)',
         eng: 'Threshold Integration',
         desc: '細胞體彙整來自樹突的興奮性與抑制性電位；唯有軸丘（Axon Hillock）膜電位達到 -55 mV 閾值，才會擊發「全或無」的動作電位。',
-        mech: '💡 因果機制：未受上游突觸刺激的背景神經元均維持靜止藍青色，不會無故亂閃。'
+        mech: '因果機制：未受上游突觸刺激的背景神經元均維持靜止藍青色，不會無故亂閃。'
       },
       dendrite: {
         title: '樹突向心傳導 (Centripetal EPSP)',
         eng: 'Graded Potential',
         desc: '樹突棘接收來自上游突觸的化學訊號後，產生漸進式局部電位（水青色微弱波），由外往內向細胞體匯聚，強度隨距離衰減。',
-        mech: '🌿 動態極化原則：樹突為訊號輸入端（向心），軸突為訊號輸出端（離心）。'
+        mech: '動態極化原則：樹突為訊號輸入端（向心），軸突為訊號輸出端（離心）。'
       },
       synapse: {
         title: '突觸間隙與化學傳遞 (Synaptic Cleft)',
         eng: '20–40 nm Physical Gap',
         desc: '突觸前末梢（Bouton）與下一個神經元的樹突棘之間存在實體間隙，兩顆細胞並不相連！動作電位抵達後會暫停（突觸延遲），促使 Ca²⁺ 內流並釋放神經傳導物質跨越間隙。',
-        mech: '✨ 互動驗證：切換「突觸間隙」視角，可近距離看到兩細胞間的實體空隙與囊泡噴發。'
+        mech: '互動驗證：切換「突觸間隙」視角，可近距離看到兩細胞間的實體空隙與囊泡噴發。'
       }
     };
 
@@ -790,7 +869,8 @@
     ];
     const hotspotEls = {};
     hotspotDefs.forEach(h => {
-      const el = document.createElement('div');
+      const el = document.createElement('button');
+      el.type = 'button';
       el.className = 'hotspot ' + h.cls;
       el.innerHTML = `<span class="dot"></span><span>${h.label}</span>`;
       el.onclick = (e) => { e.stopPropagation(); selectHotspot(h.key); };
@@ -808,15 +888,19 @@
       btnSynapse.classList.toggle('active', mode === 'synapse');
       if (mode === 'synapse') selectHotspot('synapse');
     }
+    setCamMode(camMode);
     btnFollow.onclick = () => setCamMode('follow');
     btnOrbit.onclick = () => setCamMode('orbit');
     btnSynapse.onclick = () => setCamMode('synapse');
 
     const btnPlayPause = document.getElementById('btnPlayPause');
-    btnPlayPause.onclick = () => { playing = !playing; btnPlayPause.textContent = playing ? '⏸ 暫停' : '▶ 播放'; };
+    btnPlayPause.textContent = playing ? '暫停' : '播放';
+    btnPlayPause.onclick = () => { playing = !playing; btnPlayPause.textContent = playing ? '暫停' : '播放'; };
     document.getElementById('btnReset').onclick = () => { orbitYaw = 0.65; orbitPitch = 0.35; orbitDist = 7.2; setCamMode('follow'); };
 
     const sldProgress = document.getElementById('sldProgress'), lblProgress = document.getElementById('lblProgress');
+    sldProgress.value = uProgress.toFixed(4);
+    lblProgress.textContent = Math.round(uProgress * 100) + '%';
     sldProgress.oninput = () => { uProgress = parseFloat(sldProgress.value); lblProgress.textContent = Math.round(uProgress*100)+'%'; };
     const sldSpeed = document.getElementById('sldSpeed'), lblSpeed = document.getElementById('lblSpeed');
     sldSpeed.oninput = () => { speedMul = parseFloat(sldSpeed.value); lblSpeed.textContent = speedMul.toFixed(1)+'×'; };
@@ -825,14 +909,56 @@
     document.getElementById('chkSparks').onchange = e => { showSparks = e.target.checked; };
     document.getElementById('chkHotspots').onchange = e => { showHotspots = e.target.checked; hotspotLayer.style.display = showHotspots?'block':'none'; };
 
-    canvas.addEventListener('pointerdown', e => { isDragging = true; lastX = e.clientX; lastY = e.clientY; if (camMode !== 'orbit') setCamMode('orbit'); });
-    window.addEventListener('pointermove', e => {
-      if (!isDragging) return;
-      orbitYaw -= (e.clientX - lastX) * 0.006;
-      orbitPitch = Math.max(-1.45, Math.min(1.45, orbitPitch + (e.clientY - lastY) * 0.006));
-      lastX = e.clientX; lastY = e.clientY;
+    const controlsPanel = document.getElementById('controlsPanel');
+    const btnPanelToggle = document.getElementById('btnPanelToggle');
+    function setPanelCollapsed(collapsed) {
+      controlsPanel.classList.toggle('collapsed', collapsed);
+      document.body.classList.toggle('controls-open', !collapsed);
+      btnPanelToggle.textContent = collapsed ? '展開' : '收合';
+      btnPanelToggle.setAttribute('aria-expanded', String(!collapsed));
+    }
+    btnPanelToggle.onclick = () => setPanelCollapsed(!controlsPanel.classList.contains('collapsed'));
+    setPanelCollapsed(window.matchMedia('(max-width: 760px)').matches);
+
+    const activePointers = new Map();
+    let pinchDist = 0, pinchMid = null;
+    function pointerPair() {
+      const pts = [...activePointers.values()];
+      return {
+        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+        mid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 }
+      };
+    }
+    canvas.addEventListener('pointerdown', e => {
+      canvas.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) { const pair = pointerPair(); pinchDist = pair.dist; pinchMid = pair.mid; }
+      if (camMode !== 'orbit') setCamMode('orbit');
     });
-    window.addEventListener('pointerup', () => { isDragging = false; });
+    canvas.addEventListener('pointermove', e => {
+      if (!activePointers.has(e.pointerId)) return;
+      const prev = activePointers.get(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        orbitYaw -= (e.clientX - prev.x) * 0.006;
+        orbitPitch = Math.max(-1.45, Math.min(1.45, orbitPitch + (e.clientY - prev.y) * 0.006));
+      } else if (activePointers.size === 2) {
+        const pair = pointerPair();
+        if (pinchDist > 0) orbitDist = Math.max(1.0, Math.min(16.0, orbitDist * (pinchDist / Math.max(pair.dist, 1))));
+        if (pinchMid) {
+          orbitYaw -= (pair.mid.x - pinchMid.x) * 0.004;
+          orbitPitch = Math.max(-1.45, Math.min(1.45, orbitPitch + (pair.mid.y - pinchMid.y) * 0.004));
+        }
+        pinchDist = pair.dist; pinchMid = pair.mid;
+      }
+    });
+    function endPointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) { pinchDist = 0; pinchMid = null; }
+    }
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+    canvas.addEventListener('dblclick', e => e.preventDefault());
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
       if (camMode !== 'orbit') setCamMode('orbit');
@@ -910,10 +1036,11 @@
         camPos = add(add(camBase, mul(radialOut, 1.25 + 0.25*Math.cos(phase*4))), [0, 0.78 + 0.28*Math.sin(phase*6), 0]);
         camTarget = evalCircuit(uProgress + 0.015);
       } else if (camMode === 'synapse') {
-        const cleftMid = mul(add(boutons[0], spines[0]), 0.5);
-        const perp = normalize(cross(sub(spines[0], boutons[0]), [0, 1, 0]));
+        const heroIdx = Math.min(NUM_HERO - 1, Math.max(0, Math.floor(uProgress * NUM_HERO)));
+        const cleftMid = mul(add(boutons[heroIdx], spines[heroIdx]), 0.5);
+        const perp = normalize(cross(sub(spines[heroIdx], boutons[heroIdx]), [0, 1, 0]));
         camTarget = cleftMid;
-        camPos = add(add(cleftMid, mul(perp, 0.85)), [0, 0.32 + 0.06*Math.sin(phase*2), 0]);
+        camPos = add(add(cleftMid, mul(perp, 0.62)), [0, 0.24 + 0.04*Math.sin(phase*2), 0]);
       } else {
         camTarget = orbitTarget;
         camPos = [
@@ -959,14 +1086,27 @@
           dendrite: spines[heroIdx],
           synapse: mul(add(boutons[heroIdx], spines[heroIdx]), 0.5)
         };
+        const placedLabels = [];
         for (const key in hotspotEls) {
-          const el = hotspotEls[key], proj = projectPoint(targets[key], vpMat, w, h);
+          const el = hotspotEls[key], proj = (camMode === 'synapse' && key !== 'synapse') ? null : projectPoint(targets[key], vpMat, w, h);
           if (proj) {
             el.style.display = 'flex';
-            el.style.left = proj.x.toFixed(1) + 'px';
-            el.style.top = proj.y.toFixed(1) + 'px';
+            const halfW = Math.min(el.offsetWidth / 2 + 4, w / 2);
+            el.style.left = Math.max(halfW, Math.min(w - halfW, proj.x)).toFixed(1) + 'px';
+            el.style.top = Math.max(96, Math.min(h - 40, proj.y)).toFixed(1) + 'px';
             el.classList.toggle('selected', selectedHotspot === key);
+            placedLabels.push(el);
           } else el.style.display = 'none';
+        }
+        placedLabels.sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top));
+        for (let i = 1; i < placedLabels.length; i++) {
+          const prev = placedLabels[i - 1], cur = placedLabels[i];
+          const overlapX = Math.abs(parseFloat(cur.style.left) - parseFloat(prev.style.left))
+            < (cur.offsetWidth + prev.offsetWidth) / 2;
+          const minGap = 48;
+          if (overlapX && parseFloat(cur.style.top) - parseFloat(prev.style.top) < minGap) {
+            cur.style.top = Math.min(h - 40, parseFloat(prev.style.top) + minGap).toFixed(1) + 'px';
+          }
         }
       }
 

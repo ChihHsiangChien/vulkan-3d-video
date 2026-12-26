@@ -49,7 +49,16 @@ winget install -s winget --id Microsoft.VCRedist.2015+.x64 --exact --silent --ac
 
 ---
 
-## 三、標準編譯與渲染工作流
+## 三、線上互動教材（WebGL2）
+
+與影片同源的瀏覽器互動版，單檔 HTML、零外部依賴，支援滑鼠與觸控（單指旋轉、雙指縮放）：
+
+- [神經元與突觸傳導 3D 互動](https://chihhsiangchien.github.io/vulkan-3d-video/08_neural_synapse_interactive.html)（`08_neural_synapse_interactive.html`）：跟隨衝動／自由觀察／突觸間隙三種視角，點擊標籤看樹突匯聚、軸丘整合、蘭氏結跳躍傳導與突觸化學傳遞，附即時膜電位圖。可用網址參數預設狀態，例如 `?cam=synapse&paused=1&u=0.85`。
+- 雙循環的課堂互動版使用首頁的[紅血球快遞員（3D 血液循環遊戲）](https://chihhsiangchien.github.io/hemoglobin-express/)；本 repo 的 `13_complete_blood_circulation_interactive.html` 為與 13 號影片同源的原型，保留供對照。
+
+---
+
+## 四、標準編譯與渲染工作流
 
 ### 1. 設定環境變數（PowerShell）
 
@@ -109,7 +118,7 @@ ffmpeg -y -i 05_blood_microcirculation_30s_raw.mp4 -i blood_loop_30s.wav -c:v co
 
 ---
 
-## 四、無縫循環（Seamless Loop）實作原則
+## 五、無縫循環（Seamless Loop）實作原則
 
 為了確保影片在播放器開啟循環模式時，**尾幀接回首幀完全不跳動、無爆音**：
 
